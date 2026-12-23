@@ -1,0 +1,15 @@
+# Deep Learning model files
+*.h5
+*.keras
+*.pkl
+
+# Dataset files (optional)
+*.csv
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.env

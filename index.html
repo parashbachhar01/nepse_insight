@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7f5">
+    <title>NEPSE Insight | Stock Forecast</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #17241f;
+            --muted: #718078;
+            --line: #e7ece8;
+            --surface: #ffffff;
+            --canvas: #f5f7f5;
+            --green: #15734c;
+            --green-dark: #105b3d;
+            --green-soft: #e8f4ed;
+            --red: #bd4d4d;
+            --shadow: 0 12px 35px rgba(27, 49, 37, .055);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--canvas);
+            color: var(--ink);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button, select { font: inherit; }
+
+        .shell { max-width: 1220px; margin: 0 auto; padding: 0 34px 48px; }
+
+        .topbar {
+            min-height: 82px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            display: grid;
+            place-items: center;
+            border-radius: 12px;
+            background: var(--green);
+            color: white;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: -.06em;
+        }
+
+        .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.02em; }
+        .brand-caption { margin-top: 2px; color: var(--muted); font-size: 11px; }
+
+        .dataset-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 11px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: var(--surface);
+            color: #53645a;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #45a875; }
+
+        main { padding-top: 38px; }
+
+        .intro {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 24px;
+            margin-bottom: 26px;
+        }
+
+        .eyebrow {
+            margin: 0 0 9px;
+            color: var(--green);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.055em; line-height: 1.12; }
+        .intro-copy { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
+
+        .controls {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+        }
+
+        .field { display: grid; gap: 6px; }
+        .field label { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+
+        select {
+            min-width: 142px;
+            height: 40px;
+            padding: 0 30px 0 11px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: #fff;
+            color: var(--ink);
+            font-weight: 650;
+        }
+
+        button {
+            min-height: 40px;
+            padding: 0 15px;
+            border: 0;
+            border-radius: 9px;
+            background: var(--green);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .15s ease, transform .15s ease;
+        }
+
+        button:hover:not(:disabled) { background: var(--green-dark); transform: translateY(-1px); }
+        button:focus-visible, select:focus-visible { outline: 3px solid rgba(21, 115, 76, .2); outline-offset: 2px; }
+        button:disabled, select:disabled { cursor: not-allowed; opacity: .58; }
+
+        .notice {
+            display: none;
+            margin: 0 0 18px;
+            padding: 12px 15px;
+            border: 1px solid #f0d1d1;
+            border-radius: 10px;
+            background: #fff7f7;
+            color: #9c3939;
+            font-size: 13px;
+        }
+        .notice.visible { display: block; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card, .panel {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+        }
+
+        .stat-card { min-height: 125px; padding: 19px 21px; }
+        .stat-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+        .stat-value { margin-top: 15px; font-size: clamp(21px, 3vw, 28px); font-weight: 750; letter-spacing: -.045em; }
+        .stat-detail { margin-top: 5px; color: var(--muted); font-size: 11px; }
+        .forecast-card { border-color: #d6e9dc; background: linear-gradient(135deg, #f3faf5, #fff 75%); }
+        .forecast-value { color: var(--green-dark); }
+        .change-positive { color: var(--green); }
+        .change-negative { color: var(--red); }
+        .compact-values { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
+        .compact-item { min-width: 0; }
+        .compact-label { display: block; color: var(--muted); font-size: 10px; }
+        .compact-number { display: block; margin-top: 4px; font-size: 15px; font-weight: 750; letter-spacing: -.03em; }
+        .range-values .compact-number { font-size: 13px; }
+
+        .panel { padding: 22px 23px 18px; }
+        .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        h2 { margin: 0; font-size: 16px; letter-spacing: -.025em; }
+        .panel-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+        .legend { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+        .legend-mark { width: 17px; height: 3px; border-radius: 3px; background: #3478c8; }
+        .legend-mark.historical { background: var(--green); }
+        .legend-mark.estimate { background: #bd4d4d; }
+        .legend-mark.predicted { background: #bd4d4d; }
+        .chart-wrap { position: relative; height: 330px; margin-top: 13px; }
+        .chart-empty {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+            pointer-events: none;
+        }
+        .chart-empty[hidden] { display: none; }
+
+        .footnote {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-top: 16px;
+            padding: 14px 16px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.6;
+        }
+        .info-icon {
+            flex: 0 0 17px;
+            width: 17px;
+            height: 17px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #edf1ee;
+            color: #52635a;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        @media (max-width: 760px) {
+            .shell { padding: 0 18px 30px; }
+            .topbar { min-height: 70px; }
+            main { padding-top: 28px; }
+            .intro { align-items: stretch; flex-direction: column; }
+            .controls { align-self: flex-start; }
+            .stats { grid-template-columns: 1fr 1fr; }
+            .forecast-card { grid-column: span 2; }
+            .stat-card { min-height: 112px; padding: 16px; }
+            .panel { padding: 18px 15px 14px; }
+            .chart-wrap { height: 275px; }
+        }
+
+        @media (max-width: 430px) {
+            .dataset-badge { padding: 7px 9px; font-size: 10px; }
+            .brand-caption { display: none; }
+            .controls { width: 100%; }
+            .field { flex: 1; min-width: 0; }
+            select { width: 100%; min-width: 0; }
+            .controls button { padding: 0 11px; font-size: 12px; }
+            .legend { gap: 5px; font-size: 9px; }
+            .legend-mark { width: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header class="topbar">
+            <div class="brand" aria-label="NEPSE Insight">
+                <div class="brand-mark" aria-hidden="true">N</div>
+                <div>
+                    <div class="brand-name">NEPSE Insight</div>
+                    <div class="brand-caption">Stock analysis &amp; forecasting</div>
+                </div>
+            </div>
+            <div class="dataset-badge"><span class="status-dot" aria-hidden="true"></span>Historical dataset</div>
+        </header>
+
+        <main>
+            <section class="intro" aria-labelledby="page-title">
+                <div>
+                    <p class="eyebrow">Market overview</p>
+                    <h1 id="page-title">Stock price forecast</h1>
+                    <p class="intro-copy">Explore historical closing prices and a model-generated next-close estimate.</p>
+                </div>
+                <div class="controls">
+                    <div class="field">
+                        <label for="stockSelect">Company</label>
+                        <select id="stockSelect" disabled aria-label="Select a listed company">
+                            <option>Loading stocks…</option>
+                        </select>
+                    </div>
+                    <button id="predictButton" type="button" disabled>Get forecast</button>
+                </div>
+            </section>
+
+            <div id="notice" class="notice" role="alert"></div>
+
+            <section class="stats" aria-label="Selected stock summary">
+                <article class="stat-card">
+                    <div class="stat-label">Latest recorded close</div>
+                    <div class="stat-value" id="latestClose">—</div>
+                    <div class="stat-detail" id="latestDate">Choose a company to load its history</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Change vs previous close</div>
+                    <div class="stat-value" id="dailyChange">—</div>
+                    <div class="stat-detail" id="dailyChangePercent">Latest recorded session</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Total historical observations</div>
+                    <div class="stat-value" id="observationCount">—</div>
+                    <div class="stat-detail">In the available dataset for this stock</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Latest open</div>
+                    <div class="stat-value" id="latestOpen">—</div>
+                    <div class="stat-detail">Latest recorded session</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Latest high</div>
+                    <div class="stat-value" id="latestHigh">—</div>
+                    <div class="stat-detail">Latest recorded session</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Latest low</div>
+                    <div class="stat-value" id="latestLow">—</div>
+                    <div class="stat-detail">Latest recorded session</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Latest trading volume</div>
+                    <div class="stat-value" id="latestVolume">—</div>
+                    <div class="stat-detail">Shares recorded for latest session</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">52-week range</div>
+                    <div class="compact-values range-values">
+                        <div class="compact-item">
+                            <span class="compact-label">High</span>
+                            <span class="compact-number" id="rangeHigh">—</span>
+                        </div>
+                        <div class="compact-item">
+                            <span class="compact-label">Low</span>
+                            <span class="compact-number" id="rangeLow">—</span>
+                        </div>
+                    </div>
+                    <div class="stat-detail" id="rangePeriod">Latest 365 calendar days</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-label">Historical price performance</div>
+                    <div class="compact-values">
+                        <div class="compact-item">
+                            <span class="compact-label">1 month</span>
+                            <span class="compact-number" id="return1m">—</span>
+                        </div>
+                        <div class="compact-item">
+                            <span class="compact-label">3 months</span>
+                            <span class="compact-number" id="return3m">—</span>
+                        </div>
+                        <div class="compact-item">
+                            <span class="compact-label">1 year</span>
+                            <span class="compact-number" id="return1y">—</span>
+                        </div>
+                    </div>
+                    <div class="stat-detail">Change from earlier recorded closes</div>
+                </article>
+                <article class="stat-card forecast-card">
+                    <div class="stat-label">Next-close model estimate</div>
+                    <div class="stat-value forecast-value" id="forecastValue">—</div>
+                    <div class="stat-detail" id="forecastDetail">Run a forecast to see the estimate</div>
+                </article>
+            </section>
+
+            <section class="panel" aria-labelledby="chart-title">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="chart-title">Closing price history</h2>
+                        <p class="panel-subtitle" id="chartSubtitle">Daily closing prices from the available dataset</p>
+                    </div>
+                    <div class="legend" aria-label="Chart legend">
+                        <span class="legend-mark historical" aria-hidden="true"></span><span>Historical</span>
+                        <span class="legend-mark estimate" aria-hidden="true"></span><span>Estimate</span>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="priceChart" role="img" aria-label="Historical closing prices and next-close estimate"></canvas>
+                    <div id="chartEmpty" class="chart-empty">Select a company to view its price history.</div>
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="backtest-title" style="margin-top: 16px;">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="backtest-title">Historical actual vs. predicted closes</h2>
+                        <p class="panel-subtitle" id="backtestSubtitle">
+                            Each estimate uses the previous 60 recorded sessions. This historical comparison is not a guarantee of future accuracy.
+                        </p>
+                    </div>
+                    <div class="legend" aria-label="Chart legend">
+                        <span class="legend-mark" aria-hidden="true"></span><span>Actual close</span>
+                        <span class="legend-mark predicted" aria-hidden="true"></span><span>Predicted close</span>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="backtestChart" role="img" aria-label="Historical actual and rolling predicted closing prices"></canvas>
+                    <div id="backtestEmpty" class="chart-empty">Choose a company to load historical comparisons.</div>
+                </div>
+            </section>
+
+            <aside class="footnote">
+                <span class="info-icon" aria-hidden="true">i</span>
+                <span>Estimates are generated from historical data by an LSTM model and are not live market prices or guaranteed outcomes. This tool is for informational purposes only and is not investment advice.</span>
+            </aside>
+        </main>
+    </div>
+
+    <script>
+        const stockSelect = document.getElementById("stockSelect");
+        const predictButton = document.getElementById("predictButton");
+        const notice = document.getElementById("notice");
+        const chartEmpty = document.getElementById("chartEmpty");
+        const backtestEmpty = document.getElementById("backtestEmpty");
+        const moneyFormat = new Intl.NumberFormat("en-NP", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        let priceChart;
+        let backtestChart;
+        let backtestRequestId = 0;
+        let selectedHistory;
+        let selectedForecast;
+
+        function formatPrice(value) {
+            return `NPR ${moneyFormat.format(value)}`;
+        }
+
+        function formatSignedPrice(value) {
+            const sign = value > 0 ? "+" : value < 0 ? "-" : "";
+            return `${sign}${formatPrice(Math.abs(value))}`;
+        }
+
+        function formatSignedPercent(value) {
+            const sign = value > 0 ? "+" : value < 0 ? "-" : "";
+            return `${sign}${Math.abs(value).toFixed(2)}%`;
+        }
+
+        function performanceForMonths(history, months) {
+            const latestIndex = history.date.length - 1;
+            const target = new Date(`${history.date[latestIndex]}T00:00:00Z`);
+            target.setUTCMonth(target.getUTCMonth() - months);
+
+            for (let index = latestIndex; index >= 0; index -= 1) {
+                const date = new Date(`${history.date[index]}T00:00:00Z`);
+                if (date <= target) {
+                    const baseClose = history.close[index];
+                    if (!baseClose) return null;
+                    return ((history.close[latestIndex] - baseClose) / baseClose) * 100;
+                }
+            }
+
+            return null;
+        }
+
+        function updatePerformance(elementId, percentage) {
+            const element = document.getElementById(elementId);
+            if (percentage === null) {
+                element.textContent = "N/A";
+                element.className = "compact-number";
+                return;
+            }
+            element.textContent = formatSignedPercent(percentage);
+            element.className = `compact-number ${percentage < 0 ? "change-negative" : "change-positive"}`;
+        }
+
+        function showError(message) {
+            notice.textContent = message;
+            notice.classList.add("visible");
+        }
+
+        function clearError() {
+            notice.textContent = "";
+            notice.classList.remove("visible");
+        }
+
+        async function fetchJson(url, options) {
+            const response = await fetch(url, options);
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || "The request could not be completed.");
+            }
+            return result;
+        }
+
+        function drawChart() {
+            if (!selectedHistory || !selectedHistory.date.length) {
+                chartEmpty.hidden = false;
+                if (priceChart) {
+                    priceChart.destroy();
+                    priceChart = undefined;
+                }
+                return;
+            }
+
+            const labels = selectedHistory.date.slice();
+            const historical = selectedHistory.close.slice();
+            const estimate = new Array(historical.length).fill(null);
+
+            if (selectedForecast) {
+                labels.push("Next close · estimate");
+                historical.push(null);
+                estimate.push(selectedForecast.predicted_price);
+            }
+
+            chartEmpty.hidden = true;
+            if (priceChart) priceChart.destroy();
+
+            priceChart = new Chart(document.getElementById("priceChart"), {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: "Historical close",
+                            data: historical,
+                            borderColor: "#15734c",
+                            backgroundColor: "rgba(21, 115, 76, .08)",
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            pointHitRadius: 8,
+                            fill: true,
+                            tension: .24,
+                            spanGaps: true
+                        },
+                        {
+                            label: "Model estimate",
+                            data: estimate,
+                            borderColor: "#bd4d4d",
+                            backgroundColor: "#bd4d4d",
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: "index" },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label(context) {
+                                    return `${context.dataset.label}: ${formatPrice(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: "#87938c",
+                                maxTicksLimit: 8,
+                                maxRotation: 0
+                            },
+                            border: { display: false }
+                        },
+                        y: {
+                            grid: { color: "#edf1ee" },
+                            ticks: {
+                                color: "#87938c",
+                                callback(value) {
+                                    return `NPR ${moneyFormat.format(value)}`;
+                                }
+                            },
+                            border: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function clearBacktestChart(message) {
+            backtestRequestId += 1;
+            if (backtestChart) {
+                backtestChart.destroy();
+                backtestChart = undefined;
+            }
+            backtestEmpty.textContent = message;
+            backtestEmpty.hidden = false;
+        }
+
+        function drawBacktestChart(history) {
+            if (!history.date.length) {
+                throw new Error("No historical comparisons are available for this stock.");
+            }
+            if (backtestChart) backtestChart.destroy();
+            backtestEmpty.hidden = true;
+            backtestChart = new Chart(document.getElementById("backtestChart"), {
+                type: "line",
+                data: {
+                    labels: history.date,
+                    datasets: [
+                        {
+                            label: "Actual close",
+                            data: history.actual,
+                            borderColor: "#3478c8",
+                            backgroundColor: "rgba(52, 120, 200, .06)",
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            pointHitRadius: 8,
+                            fill: false,
+                            tension: .2
+                        },
+                        {
+                            label: "Predicted close",
+                            data: history.predicted,
+                            borderColor: "#bd4d4d",
+                            backgroundColor: "rgba(189, 77, 77, .06)",
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            pointHitRadius: 8,
+                            borderDash: [5, 4],
+                            fill: false,
+                            tension: .2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: "index" },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label(context) {
+                                    return `${context.dataset.label}: ${formatPrice(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: "#87938c",
+                                maxTicksLimit: 8,
+                                maxRotation: 0
+                            },
+                            border: { display: false }
+                        },
+                        y: {
+                            grid: { color: "#edf1ee" },
+                            ticks: {
+                                color: "#87938c",
+                                callback(value) {
+                                    return `NPR ${moneyFormat.format(value)}`;
+                                }
+                            },
+                            border: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadBacktest(stock) {
+            const requestId = ++backtestRequestId;
+            if (backtestChart) {
+                backtestChart.destroy();
+                backtestChart = undefined;
+            }
+            backtestEmpty.textContent = "Generating historical estimates…";
+            backtestEmpty.hidden = false;
+
+            try {
+                const history = await fetchJson(`/backtest/${encodeURIComponent(stock)}`);
+                if (requestId !== backtestRequestId || stock !== stockSelect.value) return;
+                drawBacktestChart(history);
+            } catch (error) {
+                if (requestId !== backtestRequestId) return;
+                backtestEmpty.textContent = "Historical comparison unavailable.";
+                showError(error.message || "Could not load historical predictions.");
+            }
+        }
+
+        async function loadData() {
+            const stock = stockSelect.value;
+            if (!stock) return;
+            clearError();
+            clearBacktestChart("Loading historical comparisons…");
+            selectedHistory = undefined;
+            selectedForecast = undefined;
+            document.getElementById("latestClose").textContent = "—";
+            document.getElementById("latestDate").textContent = "Loading price history…";
+            document.getElementById("observationCount").textContent = "—";
+            document.getElementById("dailyChange").textContent = "—";
+            document.getElementById("dailyChangePercent").textContent = "Latest recorded session";
+            document.getElementById("latestOpen").textContent = "—";
+            document.getElementById("latestHigh").textContent = "—";
+            document.getElementById("latestLow").textContent = "—";
+            document.getElementById("latestVolume").textContent = "—";
+            document.getElementById("rangeHigh").textContent = "—";
+            document.getElementById("rangeLow").textContent = "—";
+            document.getElementById("rangePeriod").textContent = "Latest 365 calendar days";
+            ["return1m", "return3m", "return1y"].forEach(id => {
+                const element = document.getElementById(id);
+                element.textContent = "—";
+                element.className = "compact-number";
+            });
+            document.getElementById("forecastValue").textContent = "—";
+            document.getElementById("forecastDetail").textContent = "Run a forecast to see the estimate";
+            predictButton.disabled = true;
+            drawChart();
+
+            try {
+                const history = await fetchJson(`/stock_data/${encodeURIComponent(stock)}`);
+                if (stock !== stockSelect.value) return;
+                if (!history.date.length || !history.close.length) {
+                    throw new Error(`No historical prices are available for ${stock}.`);
+                }
+                selectedHistory = history;
+                const lastIndex = history.close.length - 1;
+                const lastClose = history.close[lastIndex];
+                const latestOpen = history.open[lastIndex];
+                const latestHigh = history.high[lastIndex];
+                const latestLow = history.low[lastIndex];
+                const latestVolume = history.volume[lastIndex];
+                document.getElementById("latestClose").textContent = formatPrice(lastClose);
+                document.getElementById("latestDate").textContent = `As of ${history.date[lastIndex]}`;
+                document.getElementById("observationCount").textContent =
+                    new Intl.NumberFormat().format(history.close.length);
+                document.getElementById("latestOpen").textContent = formatPrice(latestOpen);
+                document.getElementById("latestHigh").textContent = formatPrice(latestHigh);
+                document.getElementById("latestLow").textContent = formatPrice(latestLow);
+                document.getElementById("latestVolume").textContent =
+                    new Intl.NumberFormat("en-NP", { maximumFractionDigits: 0 }).format(latestVolume);
+
+                const dailyChangeElement = document.getElementById("dailyChange");
+                const dailyChangeDetail = document.getElementById("dailyChangePercent");
+                if (lastIndex > 0 && history.close[lastIndex - 1] !== 0) {
+                    const previousClose = history.close[lastIndex - 1];
+                    const dailyChange = lastClose - previousClose;
+                    const dailyChangePercent = (dailyChange / previousClose) * 100;
+                    dailyChangeElement.textContent = formatSignedPrice(dailyChange);
+                    dailyChangeElement.className =
+                        `stat-value ${dailyChange < 0 ? "change-negative" : "change-positive"}`;
+                    dailyChangeDetail.textContent =
+                        `${formatSignedPercent(dailyChangePercent)} vs previous recorded close`;
+                    dailyChangeDetail.className =
+                        `stat-detail ${dailyChange < 0 ? "change-negative" : "change-positive"}`;
+                } else {
+                    dailyChangeElement.textContent = "N/A";
+                    dailyChangeElement.className = "stat-value";
+                    dailyChangeDetail.textContent = "Not enough data to compare";
+                    dailyChangeDetail.className = "stat-detail";
+                }
+
+                const latestDate = new Date(`${history.date[lastIndex]}T00:00:00Z`);
+                const rangeCutoff = latestDate.getTime() - (365 * 24 * 60 * 60 * 1000);
+                const rangeIndexes = history.date
+                    .map((date, index) => ({ date, index }))
+                    .filter(item => new Date(`${item.date}T00:00:00Z`).getTime() >= rangeCutoff)
+                    .map(item => item.index);
+                const rangeHigh = Math.max(...rangeIndexes.map(index => history.high[index]));
+                const rangeLow = Math.min(...rangeIndexes.map(index => history.low[index]));
+                document.getElementById("rangeHigh").textContent = formatPrice(rangeHigh);
+                document.getElementById("rangeLow").textContent = formatPrice(rangeLow);
+                if (new Date(`${history.date[0]}T00:00:00Z`).getTime() > rangeCutoff) {
+                    document.getElementById("rangePeriod").textContent =
+                        `Available history since ${history.date[0]}`;
+                } else {
+                    document.getElementById("rangePeriod").textContent = "Latest 365 calendar days";
+                }
+
+                updatePerformance("return1m", performanceForMonths(history, 1));
+                updatePerformance("return3m", performanceForMonths(history, 3));
+                updatePerformance("return1y", performanceForMonths(history, 12));
+                document.getElementById("chartSubtitle").textContent =
+                    `${stock} · ${history.date[0]} to ${history.date[lastIndex]}`;
+                predictButton.disabled = false;
+                drawChart();
+                loadBacktest(stock);
+            } catch (error) {
+                if (stock !== stockSelect.value) return;
+                document.getElementById("latestDate").textContent = "Price history unavailable";
+                backtestEmpty.textContent = "Historical comparison unavailable.";
+                showError(error.message || "Could not load historical prices.");
+            }
+        }
+
+        async function predictPrice() {
+            const stock = stockSelect.value;
+            if (!stock || !selectedHistory) return;
+            clearError();
+            predictButton.disabled = true;
+            predictButton.textContent = "Calculating…";
+            document.getElementById("forecastValue").textContent = "…";
+            document.getElementById("forecastDetail").textContent = "Model is processing recent observations";
+
+            try {
+                const result = await fetchJson("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ stock })
+                });
+                selectedForecast = result;
+                const lastClose = selectedHistory.close[selectedHistory.close.length - 1];
+                const difference = result.predicted_price - lastClose;
+                const percentage = lastClose === 0 ? 0 : (difference / lastClose) * 100;
+
+                document.getElementById("forecastValue").textContent = formatPrice(result.predicted_price);
+                const forecastDetail = document.getElementById("forecastDetail");
+                forecastDetail.textContent =
+                    `${formatSignedPrice(difference)} (${formatSignedPercent(percentage)}) vs. latest recorded close`;
+                forecastDetail.className =
+                    `stat-detail ${difference < 0 ? "change-negative" : "change-positive"}`;
+                drawChart();
+            } catch (error) {
+                selectedForecast = undefined;
+                document.getElementById("forecastValue").textContent = "Unavailable";
+                document.getElementById("forecastDetail").textContent = "The estimate could not be generated";
+                drawChart();
+                showError(error.message || "Could not generate a forecast. Please try again.");
+            } finally {
+                predictButton.disabled = !selectedHistory;
+                predictButton.textContent = "Get forecast";
+            }
+        }
+
+        stockSelect.addEventListener("change", loadData);
+        predictButton.addEventListener("click", predictPrice);
+
+        async function loadStocks() {
+            try {
+                const stocks = await fetchJson("/stocks");
+                if (!Array.isArray(stocks) || stocks.length === 0) {
+                    throw new Error("No listed companies are available.");
+                }
+                stockSelect.replaceChildren();
+                stocks.forEach(stock => {
+                    const option = document.createElement("option");
+                    option.value = stock;
+                    option.textContent = stock;
+                    stockSelect.appendChild(option);
+                });
+                stockSelect.disabled = false;
+                await loadData();
+            } catch (error) {
+                stockSelect.replaceChildren(new Option("Unavailable", ""));
+                showError(error.message || "Could not load the company list. Refresh to try again.");
+            }
+        }
+
+        loadStocks();
+    </script>
+</body>
+</html>
